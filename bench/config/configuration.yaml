@@ -1,0 +1,100 @@
+homeassistant:
+  name: Maison
+  latitude: 48.85
+  longitude: 2.35
+  elevation: 35
+  unit_system: metric
+  time_zone: Europe/Paris
+  country: FR
+  language: fr
+  currency: EUR
+api:
+websocket_api:
+config:
+onboarding:
+auth:
+person:
+conversation:
+assist_pipeline:
+intent:
+logger:
+  default: warning
+  logs:
+    homeassistant.components.llama_cpp: debug
+input_boolean:
+  mode_invites:
+    name: Mode invités
+  mode_vacances:
+    name: Mode vacances
+alarm_control_panel:
+  - platform: manual
+    name: Alarme
+    unique_id: alarme_maison
+    code_arm_required: false
+    arming_time: 0
+    delay_time: 0
+    trigger_time: 60
+    disarmed:
+      trigger_time: 0
+scene:
+  - id: soiree_film
+    name: Soirée film
+    entities:
+      light.l_salon_plaf: "off"
+      light.l_lampadaire:
+        state: "on"
+        brightness: 50
+      light.l_ledtv:
+        state: "on"
+        hs_color: [270, 80]
+      cover.c_salon:
+        state: closed
+  - id: bonne_nuit
+    name: Bonne nuit
+    entities:
+      light.l_salon_plaf: "off"
+      light.l_lampadaire: "off"
+      light.l_spots_cuisine: "off"
+      light.l_sam: "off"
+      lock.k_entree: locked
+script:
+  depart_maison:
+    alias: Départ de la maison
+    description: Éteint toutes les lumières, ferme les volets du rez-de-chaussée et verrouille la porte d'entrée. À utiliser quand tout le monde part.
+    sequence:
+      - action: light.turn_off
+        target:
+          entity_id: all
+      - action: cover.close_cover
+        target:
+          entity_id: [cover.c_salon, cover.c_baie, cover.c_sam, cover.c_cuisine, cover.c_bureau]
+      - action: lock.lock
+        target:
+          entity_id: lock.k_entree
+  reveil_douceur:
+    alias: Réveil en douceur
+    description: Ouvre le volet de la chambre parentale et allume les chevets à 30 %.
+    sequence:
+      - action: cover.open_cover
+        target:
+          entity_id: cover.c_parent
+      - action: light.turn_on
+        target:
+          entity_id: [light.l_chevet_thomas, light.l_chevet_julie]
+        data:
+          brightness_pct: 30
+template:
+  - weather:
+      - name: Météo
+        unique_id: meteo_maison
+        condition_template: "cloudy"
+        temperature_template: "{{ 4.5 }}"
+        humidity_template: "{{ 87 }}"
+        wind_speed_template: "{{ 18 }}"
+        temperature_unit: "°C"
+        wind_speed_unit: "km/h"
+        forecast_daily_template: >
+          {{ [
+            {"datetime": (now() + timedelta(days=1)).strftime('%Y-%m-%dT12:00:00+01:00'), "condition": "rainy", "temperature": 7, "templow": 2, "precipitation": 6.5},
+            {"datetime": (now() + timedelta(days=2)).strftime('%Y-%m-%dT12:00:00+01:00'), "condition": "sunny", "temperature": 5, "templow": -1, "precipitation": 0}
+          ] }}

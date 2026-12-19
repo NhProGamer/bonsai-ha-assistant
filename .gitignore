@@ -1,0 +1,15 @@
+# secrets of the local test Home Assistant
+bench/.secrets/
+.env
+# generated / runtime
+bench/results/
+bench/config/*
+!bench/config/configuration.yaml
+__pycache__/
+*.pyc
+*.log
+*.pid
+*.jsonl
+# models
+*.gguf
+*.safetensors
