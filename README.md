@@ -160,18 +160,25 @@ Options : `RETRY`, `FIX_ARGS`, `CONFIRM_UNLOCK`, `MISSING`, `CALC_FACTS`, `SMART
 
 ## Personnalité (optionnel)
 
-`persona-glados.txt` fait parler l'assistant comme GLaDOS : réponse exacte d'abord, puis une courte remarque
-sèche et passive-agressive (« Le plafonnier chez Emma est maintenant éteint. C'est noté, mais je suppose que tu as
-besoin de lumière pour quelque chose de plus intéressant que de respirer. »). Ne pas le mettre dans le prompt de
-Home Assistant : une consigne de personnalité dans le prompt fait choisir de mauvais outils au modèle (95,3 % ->
-87,1 % sur le jeu de contrôle). Le shim l'ajoute seulement quand le modèle formule sa réponse après une action :
-94,1 %, soit un cas de différence. Latence médiane 1,3 s au lieu de 0,8 s (réponses plus longues).
+Le shim propose à Home Assistant une variante du modèle par personnalité : à côté de `bonsai-9b`, la liste des
+modèles contient `bonsai-9b-glados`, qui fait parler l'assistant comme GLaDOS (réponse exacte d'abord, puis une
+courte remarque sèche et passive-agressive : « 20,5 °C. Et pourtant, vous semblez toujours aussi froids malgré le
+chauffage. »).
 
-- Shim compilé : `PERSONA_FILE=/chemin/persona-glados.txt ./ha-shim`.
-- Docker Compose : décommenter les lignes `PERSONA_FILE` et `volumes` du service `shim` dans
-  `docker-compose.yml`, puis `docker compose up -d`.
+Pour la choisir depuis Home Assistant : Paramètres -> Appareils et services -> llama.cpp -> **Ajouter un agent de
+conversation**, modèle `bonsai-9b-glados`, avec le même prompt et les mêmes réglages que l'agent normal (section 3).
+L'agent « Bonsai 9b Glados » apparaît alors à côté de « Bonsai 9b » ; chaque assistant vocal (Paramètres ->
+Assistants vocaux) utilise l'un ou l'autre.
 
-On peut écrire sa propre personnalité dans un autre fichier, sur le même modèle.
+La personnalité n'est pas dans le prompt de Home Assistant : une consigne de personnalité dans le prompt fait
+choisir de mauvais outils au modèle (95,3 % -> 87,1 % sur le jeu de contrôle). Le shim l'ajoute seulement quand
+le modèle formule sa réponse après une action : 94,1 %, soit un cas de différence. Latence médiane 1,3 s au lieu
+de 0,8 s (réponses plus longues).
+
+Ajouter sa propre personnalité : un fichier `<nom>.txt` dans `shim/personas/` (sur le modèle de `glados.txt`)
+devient le modèle `bonsai-9b-<nom>`. Avec Docker, monter son dossier sur `/personas` (voir `docker-compose.yml`) ;
+le shim compilé lit le dossier donné par `PERSONA_DIR`. Les fichiers sont relus à chaque requête : pas besoin de
+redémarrer.
 
 ## Résultats
 

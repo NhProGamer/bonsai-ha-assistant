@@ -1,7 +1,9 @@
 # ha-shim
 
 Proxy entre Home Assistant et llama-server, qui corrige ce qu'un modèle de 9B rate avec les outils de Home
-Assistant (la liste complète est en tête de `main.go`). Binaire statique de 7,6 Mo, sans dépendance, qui occupe
+Assistant (la liste complète est en tête de `main.go`). Il peut aussi donner une personnalité aux réponses
+(`personas/`), seulement quand le modèle formule sa réponse après une action, pour ne pas fausser le choix des
+outils. Binaire statique de 7,6 Mo, sans dépendance, qui occupe
 7 Mo de RAM au repos et 15 Mo au plus sous charge.
 
 ## Image Docker
@@ -46,7 +48,8 @@ Options (variables d'environnement, valeurs par défaut entre parenthèses) :
 | `STRIP_PARAMS` (floor,device_class) | paramètres d'outils retirés |
 | `CTX_PLACE` (system) | où placer le bloc `<contexte>` du prompt |
 | `THINK` (0), `THINK_BUDGET` (-1) | réflexion partout (déconseillé) |
-| `PERSONA_FILE` | fichier de style (par exemple `../persona-glados.txt`), appliqué seulement quand le modèle formule sa réponse après une action |
+| `PERSONA_DIR` (`/personas` dans l'image) | dossier de personnalités : chaque `<nom>.txt` est proposé à Home Assistant comme modèle `<modèle>-<nom>` |
+| `PERSONA_FILE` | personnalité appliquée à tous les modèles sans suffixe |
 | `LOG` | fichier JSONL des requêtes, pour le banc de test |
 
 ## Tests

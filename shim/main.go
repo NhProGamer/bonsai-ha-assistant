@@ -48,6 +48,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,7 +62,7 @@ type config struct {
 	retry, fixArgs, think, confirmUnlock, missing bool
 	smartThink, calcFacts, vacuumStart            bool
 	maxSteps, thinkBudget, maxTokens, smartBudget int
-	ctxPlace, logPath, persona                    string
+	ctxPlace, logPath, persona, personaDir        string
 }
 
 var cfg config
@@ -105,10 +107,11 @@ func loadConfig() {
 		vacuumStart:   env("VACUUM_START", "1") == "1",
 		logPath:       os.Getenv("LOG"),
 		persona:       loadPersona(),
+		personaDir:    os.Getenv("PERSONA_DIR"),
 	}
 }
 
-// loadPersona reads PERSONA_FILE: a speaking style for the spoken answers (see complete).
+// loadPersona reads PERSONA_FILE: a speaking style for every spoken answer (see complete).
 func loadPersona() string {
 	path := os.Getenv("PERSONA_FILE")
 	if path == "" {
@@ -119,6 +122,84 @@ func loadPersona() string {
 		log.Fatalf("PERSONA_FILE: %v", err)
 	}
 	return strings.TrimSpace(string(b))
+}
+
+// personas lists the styles of PERSONA_DIR: each <name>.txt is offered to Home Assistant as the model
+// "<model>-<name>", so that each conversation agent can pick its own.
+func personas() map[string]string {
+	out := map[string]string{}
+	if cfg.personaDir == "" {
+		return out
+	}
+	entries, err := os.ReadDir(cfg.personaDir)
+	if err != nil {
+		log.Printf("PERSONA_DIR: %v", err)
+		return out
+	}
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ".txt")
+		if !ok || e.IsDir() || name == "" {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(cfg.personaDir, e.Name()))
+		if err != nil {
+			log.Printf("PERSONA_DIR: %v", err)
+			continue
+		}
+		out[name] = strings.TrimSpace(string(b))
+	}
+	return out
+}
+
+// personaFor splits a requested model name into the upstream model and the style to use.
+func personaFor(model string) (string, string) {
+	for name, text := range personas() {
+		if base, ok := strings.CutSuffix(model, "-"+name); ok && base != "" {
+			return base, text
+		}
+	}
+	return model, cfg.persona
+}
+
+// withPersonaModels adds one "<model>-<name>" entry per style to llama-server's model list.
+func withPersonaModels(raw []byte) []byte {
+	styles := personas()
+	if len(styles) == 0 {
+		return raw
+	}
+	v, err := Decode(raw)
+	list, ok := v.(*Obj)
+	if err != nil || !ok {
+		return raw
+	}
+	names := make([]string, 0, len(styles))
+	for n := range styles {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, key := range []string{"data", "models"} {
+		var out []any
+		for _, m := range list.List(key) {
+			mo, ok := m.(*Obj)
+			if !ok {
+				continue
+			}
+			out = append(out, mo)
+			for _, n := range names {
+				c := DeepCopy(mo).(*Obj)
+				for _, f := range []string{"id", "name", "model"} {
+					if id, ok := c.Get(f).(string); ok && id != "" {
+						c.Set(f, id+"-"+n)
+					}
+				}
+				out = append(out, c)
+			}
+		}
+		if list.Has(key) {
+			list.Set(key, out)
+		}
+	}
+	return Encode(list)
 }
 
 func messages(body *Obj) []any { return body.List("messages") }
@@ -541,13 +622,13 @@ func appendNote(notes *Obj, k string, v any) {
 	notes.Set(k, append(l, v))
 }
 
-func complete(body *Obj, h *House, notes *Obj, second bool) (*Obj, error) {
+func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Obj, error) {
 	// The persona only reaches the step that words the answer after a tool result: put in the system prompt,
 	// it made the 9B model pick wrong tools (95.3 % -> 87.1 % on the holdout set).
-	if cfg.persona != "" {
+	if persona != "" {
 		if last := msgAt(body, len(messages(body))-1); last != nil && last.Str("role") == "tool" {
 			notes.Set("persona", true)
-			body = withNote(body, cfg.persona)
+			body = withNote(body, persona)
 		}
 	}
 	said := lastUser(body)
@@ -709,7 +790,7 @@ func complete(body *Obj, h *House, notes *Obj, second bool) (*Obj, error) {
 		note := "Ton appel précédent a été refusé : " + strings.Join(guard, ", ") + ". Choisis un appareil de la " +
 			"liste qui se trouve dans la bonne pièce et appelle l'outil. S'il n'y en a aucun, dis-le " +
 			"simplement, sans rien faire d'autre."
-		return complete(withNote(body, note), h, notes, true)
+		return complete(withNote(body, note), h, notes, true, persona)
 	}
 	if len(refused) > 0 && len(kept) == 0 {
 		notes.Set("refused", strList(refused))
@@ -801,13 +882,17 @@ func handle(w http.ResponseWriter, req *http.Request) {
 		system = contentText(m.Get("content"))
 	}
 	h := NewHouse(system)
+	model, persona := personaFor(body.Str("model"))
+	if model != body.Str("model") {
+		body.Set("model", model)
+	}
 	prepare(body)
 	stream := truthy(body.Get("stream"))
 	body.Del("stream")
 	body.Del("stream_options")
 	notes := NewObj()
 	t0 := time.Now()
-	resp, err := complete(body, h, notes, false)
+	resp, err := complete(body, h, notes, false, persona)
 	if err != nil {
 		log.Printf("upstream: %v", err)
 		jsonError(w, http.StatusBadGateway, err)
@@ -849,6 +934,17 @@ func proxy(w http.ResponseWriter, req *http.Request, raw []byte) {
 	defer r.Body.Close()
 	if ct := r.Header.Get("Content-Type"); ct != "" {
 		w.Header().Set("Content-Type", ct)
+	}
+	if req.Method == http.MethodGet && strings.HasSuffix(req.URL.Path, "/models") && r.StatusCode == http.StatusOK {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			jsonError(w, http.StatusBadGateway, err)
+			return
+		}
+		w.Header().Del("Content-Length")
+		w.WriteHeader(r.StatusCode)
+		w.Write(withPersonaModels(body))
+		return
 	}
 	w.WriteHeader(r.StatusCode)
 	io.Copy(w, r.Body)

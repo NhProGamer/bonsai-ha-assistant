@@ -8,7 +8,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags 
 
 FROM scratch
 COPY --from=build /ha-shim /ha-shim
-ENV HOST=0.0.0.0 PORT=8081 UPSTREAM=http://llama:8080
+COPY personas /personas
+ENV HOST=0.0.0.0 PORT=8081 UPSTREAM=http://llama:8080 PERSONA_DIR=/personas
 EXPOSE 8081
 USER 65534:65534
 ENTRYPOINT ["/ha-shim"]

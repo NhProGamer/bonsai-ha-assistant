@@ -74,10 +74,10 @@ services:
     restart: unless-stopped
     environment:
       UPSTREAM: http://llama:8080
-      # Optional speaking style (see README.md, "Personnalité").
-      # PERSONA_FILE: /persona.txt
+    # Personalities offered to Home Assistant as models "<model>-<name>" (see README.md, "Personnalité").
+    # The image ships shim/personas; mount your own folder to replace it.
     # volumes:
-    #   - ./persona-glados.txt:/persona.txt:ro
+    #   - ./shim/personas:/personas:ro
     ports:
       - "8081:8081"
     depends_on:
