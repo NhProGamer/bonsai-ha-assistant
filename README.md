@@ -205,6 +205,10 @@ Détail du jeu n°4, ancienne → nouvelle : implicite 8 → 10/14, inexistant 6
 commandes courantes 10 → 11/14 (aucun cas perdu).
 Latence médiane 0,7 à 0,9 s, p90 2,4 s ; ~1,5 s pour une question de calcul (réflexion activée).
 
+Réponses parlées (prompt v10 + shim actuel) : jamais d'emoji ni de markdown, 200 caractères au plus (médiane
+40). Avant, des listes d'états et des calculs expliqués dépassaient 1 000 caractères. Scores inchangés : réglage
+216/232, contrôle 81/85, neuf n°4 41/49. Satellite qui ne dit pas qui parle (10 cas) : 6 -> 8/10.
+
 Réflexion pour tout : +1 point au mieux, latence x2,5 : non retenue.
 Cache KV (32k de contexte) : f16 90,5 %, q8_0 90,9 %, q4_0 90,0 % : aucune différence mesurable. VRAM totale 3,9 Go.
 

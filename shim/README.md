@@ -45,6 +45,7 @@ Options (variables d'environnement, valeurs par défaut entre parenthèses) :
 | `CONFIRM_UNLOCK` (1) | confirmation avant tout déverrouillage |
 | `VACUUM_START` (1) | nettoyage d'une pièce -> démarrage de l'aspirateur |
 | `MAX_STEPS` (3), `MAX_TOKENS` (400) | limite d'appels d'outils par demande, tokens générés par étape |
+| `STATE_ANSWERS` (1) | répond lui-même à « quelles lumières sont allumées (ici, à l'étage, dans la cuisine) ? » à partir des états du prompt |
 | `CLEAN_SPEECH` (1) | retire emojis et markdown de la réponse, qui est lue à voix haute |
 | `MAX_SENTENCES` (2), `MAX_SPEECH_CHARS` (200) | longueur maximale de la réponse prononcée (0 = sans limite) |
 | `STRIP_PARAMS` (floor,device_class) | paramètres d'outils retirés |

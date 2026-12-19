@@ -33,7 +33,9 @@
 //     "je n'entends pas"). A vacuum tool aimed at another device becomes TurnOn; room cleaning becomes a plain
 //     start (VACUUM_START). Tool arguments that are not valid JSON make the shim ask the model once more.
 //  10. THINK turns the model's reasoning on everywhere, THINK_BUDGET caps it.
-//  11. The final answer is read aloud: CLEAN_SPEECH removes emojis and markdown, and the answer is cut to
+//  11. STATE_ANSWERS: "quelles lumières sont allumées (ici, à l'étage, dans la cuisine) ?" is answered from the
+//     states in the prompt.
+//  12. The final answer is read aloud: CLEAN_SPEECH removes emojis and markdown, and the answer is cut to
 //     MAX_SENTENCES sentences and MAX_SPEECH_CHARS characters (lists of states, explained calculations and
 //     general-knowledge essays went past 1,000 characters).
 //
@@ -64,6 +66,7 @@ type config struct {
 	strip                                           []string
 	retry, fixArgs, think, confirmUnlock, missing   bool
 	smartThink, calcFacts, vacuumStart, cleanSpeech bool
+	stateAnswers                                    bool
 	maxSteps, thinkBudget, maxTokens, smartBudget   int
 	maxSentences, maxSpeechChars                    int
 	ctxPlace, logPath, persona, personaDir          string
@@ -110,6 +113,7 @@ func loadConfig() {
 		calcFacts:      env("CALC_FACTS", "1") == "1",
 		vacuumStart:    env("VACUUM_START", "1") == "1",
 		cleanSpeech:    env("CLEAN_SPEECH", "1") == "1",
+		stateAnswers:   env("STATE_ANSWERS", "1") == "1",
 		maxSentences:   envInt("MAX_SENTENCES", 2),
 		maxSpeechChars: envInt("MAX_SPEECH_CHARS", 200),
 		logPath:        os.Getenv("LOG"),
@@ -643,6 +647,16 @@ func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Ob
 		if why := missing(said, h); why != "" {
 			notes.Set("missing", why)
 			return canned(why), nil
+		}
+	}
+	if cfg.stateAnswers && said != "" && !second {
+		sys := ""
+		if m := msgAt(body, 0); m != nil {
+			sys, _ = m.Get("content").(string)
+		}
+		if answer := lightsAnswer(said, sys, h); answer != "" {
+			notes.Set("state_answer", answer)
+			return canned(answer), nil
 		}
 	}
 	asked := turnUser(body)
