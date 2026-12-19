@@ -60,7 +60,7 @@ type config struct {
 	retry, fixArgs, think, confirmUnlock, missing bool
 	smartThink, calcFacts, vacuumStart            bool
 	maxSteps, thinkBudget, maxTokens, smartBudget int
-	ctxPlace, logPath                             string
+	ctxPlace, logPath, persona                    string
 }
 
 var cfg config
@@ -104,7 +104,21 @@ func loadConfig() {
 		calcFacts:     env("CALC_FACTS", "1") == "1",
 		vacuumStart:   env("VACUUM_START", "1") == "1",
 		logPath:       os.Getenv("LOG"),
+		persona:       loadPersona(),
 	}
+}
+
+// loadPersona reads PERSONA_FILE: a speaking style for the spoken answers (see complete).
+func loadPersona() string {
+	path := os.Getenv("PERSONA_FILE")
+	if path == "" {
+		return ""
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		log.Fatalf("PERSONA_FILE: %v", err)
+	}
+	return strings.TrimSpace(string(b))
 }
 
 func messages(body *Obj) []any { return body.List("messages") }
@@ -528,6 +542,14 @@ func appendNote(notes *Obj, k string, v any) {
 }
 
 func complete(body *Obj, h *House, notes *Obj, second bool) (*Obj, error) {
+	// The persona only reaches the step that words the answer after a tool result: put in the system prompt,
+	// it made the 9B model pick wrong tools (95.3 % -> 87.1 % on the holdout set).
+	if cfg.persona != "" {
+		if last := msgAt(body, len(messages(body))-1); last != nil && last.Str("role") == "tool" {
+			notes.Set("persona", true)
+			body = withNote(body, cfg.persona)
+		}
+	}
 	said := lastUser(body)
 	if cfg.missing && said != "" && truthy(body.Get("tools")) {
 		if why := missing(said, h); why != "" {

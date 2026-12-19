@@ -46,6 +46,7 @@ Options (variables d'environnement, valeurs par défaut entre parenthèses) :
 | `STRIP_PARAMS` (floor,device_class) | paramètres d'outils retirés |
 | `CTX_PLACE` (system) | où placer le bloc `<contexte>` du prompt |
 | `THINK` (0), `THINK_BUDGET` (-1) | réflexion partout (déconseillé) |
+| `PERSONA_FILE` | fichier de style (par exemple `../persona-glados.txt`), appliqué seulement quand le modèle formule sa réponse après une action |
 | `LOG` | fichier JSONL des requêtes, pour le banc de test |
 
 ## Tests
