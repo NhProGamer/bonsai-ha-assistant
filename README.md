@@ -16,7 +16,13 @@ HOST=0.0.0.0 ./serve-ha.sh     # port 8080, 32k de contexte, KV q8_0, ~3,9 Go de
   seul à connaître le format PTQ1_0. Compiler `llama-server` avec CUDA.
   **Correctif nécessaire pour Home Assistant** : la conversion des schémas d'outils en grammaire transforme un
   `allOf` de valeurs simples en objet vide ; `HassSetPosition` (volets) et `HassFanSetSpeed` (ventilateurs)
-  reçoivent alors toujours `{}`. Le correctif est dans `common/json-schema-to-grammar.cpp` (lien à venir).
+  reçoivent alors toujours `{}`. Le correctif, et des optimisations CUDA pour RTX 30xx (237 t/s en décodage sur une
+  3060 au lieu de 225), sont sur la branche
+  [`rtx3060-fixes`](https://github.com/NhProGamer/llama.cpp/tree/rtx3060-fixes) du fork NhProGamer/llama.cpp :
+  ```bash
+  git clone -b rtx3060-fixes https://github.com/NhProGamer/llama.cpp && cd llama.cpp
+  cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86 && cmake --build build -j --target llama-server
+  ```
 - `--checkpoint-every-nt 512` est important : le modèle est hybride (couches récurrentes), llama-server ne peut
   reprendre son cache qu'à un checkpoint. Sans lui, chaque changement d'utilisateur ou d'état recalcule les
   8 500 tokens du prompt (5 s) ; avec, la latence p90 passe à 2,1 s.
