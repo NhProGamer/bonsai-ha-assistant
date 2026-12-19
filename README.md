@@ -237,4 +237,6 @@ commandes différées.
 - « Sortir le store banne » est parfois compris comme le rentrer ; un « volet du garage » peut être pris pour la porte de garage.
 - « Éteins tout sauf X » sur toute la maison peut oublier un étage.
 - Changer de source TV (Netflix, chaîne) n'est pas possible : HA ne fournit pas d'outil pour ça.
+- Sur un satellite à minuteurs, « Pause » seul peut hésiter entre la musique et un minuteur : le shim redemande
+  alors sans les outils de minuteur, ce qui prend environ 8 s au lieu de 1 s.
 - Les mots-clés du shim (appareils, pièces inexistantes, mots de situation) sont en français.

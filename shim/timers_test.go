@@ -112,3 +112,22 @@ func TestTimerStatusAndSalvage(t *testing.T) {
 		t.Errorf("salvage: %s", Encode(msg))
 	}
 }
+
+func TestPlaybackRetry(t *testing.T) {
+	v, _ := Decode([]byte(`{"messages": [{"role": "user", "content": "Pause"}], "tools": [
+		{"type": "function", "function": {"name": "media_player__HassMediaPause"}},
+		{"type": "function", "function": {"name": "intent__HassPauseTimer"}}]}`))
+	body := v.(*Obj)
+	msg := NewObj()
+	msg.Set("content", "Je ne peux pas mettre en pause la maison.")
+	again := playbackRetryBody(body, "Pause", msg)
+	if again == nil || len(again.List("tools")) != 1 || again.Str("tool_choice") != "required" {
+		t.Fatalf("got %s", Encode(again))
+	}
+	if playbackRetryBody(body, "Mets le minuteur en pause", msg) != nil {
+		t.Error("retried a timer request")
+	}
+	if playbackRetryBody(body, "Pause la télé du salon et dis-moi l'heure", msg) != nil {
+		t.Error("retried a longer request")
+	}
+}

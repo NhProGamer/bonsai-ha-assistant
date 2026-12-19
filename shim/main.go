@@ -713,6 +713,14 @@ func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Ob
 		}
 		salvage(msg, tools)
 	}
+	if again := playbackRetryBody(body, said, msg); again != nil {
+		notes.Set("playback_retry", true)
+		if r, err := call(again); err == nil {
+			if m, ok := withChoice(r); ok && truthy(m.Get("tool_calls")) {
+				resp, msg = r, m
+			}
+		}
+	}
 	if timerStatusCall(body, said, msg, tools) {
 		notes.Set("timer_status", true)
 		setChoice(resp, "finish_reason", "tool_calls")

@@ -214,3 +214,37 @@ func timerStatusCall(body *Obj, said string, msg *Obj, tools []any) bool {
 	msg.Set("content", "")
 	return true
 }
+
+// "Pause" on a satellite that rings timers: with the timer tools next to the media ones, the model made no
+// call at all ("Je ne peux pas mettre en pause la maison"). A bare playback command that does not mention a
+// timer is asked again without the timer tools.
+
+var reBarePlayback = mustRe(`(?i)^\W*(?:(?:mets?|fais) (?:en |la )?pause|pause|reprends?(?: la lecture)?|relance(?: la lecture)?|` +
+	`remets?(?: la musique| le son)?|lecture|play|stop|arr[êe]te(?: la musique| tout)?|continue)\W*$`)
+
+// playbackRetryBody returns the request to send again, or nil.
+func playbackRetryBody(body *Obj, said string, msg *Obj) *Obj {
+	if truthy(msg.Get("tool_calls")) || !reBarePlayback.Search(said) {
+		return nil
+	}
+	for _, m := range messages(body) {
+		if mo, ok := m.(*Obj); ok && mo.Str("role") == "user" {
+			if s, ok := mo.Get("content").(string); ok && reTimerWord.Search(s) {
+				return nil
+			}
+		}
+	}
+	var kept []any
+	dropped := false
+	for _, t := range body.List("tools") {
+		if to, ok := t.(*Obj); ok && isTimerTool(to.ObjAt("function").Str("name")) {
+			dropped = true
+			continue
+		}
+		kept = append(kept, t)
+	}
+	if !dropped {
+		return nil
+	}
+	return copyWith(body, "tools", kept, "tool_choice", "required")
+}
