@@ -1,0 +1,5 @@
+ha-shim
+testdata
+*_test.go
+*.py
+*.md
