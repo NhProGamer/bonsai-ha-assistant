@@ -214,6 +214,21 @@ Cache KV (32k de contexte) : f16 90,5 %, q8_0 90,9 %, q4_0 90,0 % : aucune diff�
 
 Le banc de test (maison simulée, jeux de cas, évaluation) est dans `bench/` : voir `bench/README.md`.
 
+## Minuteurs et commandes différées
+
+Home Assistant ne donne les outils de minuteur qu'aux satellites qui savent faire sonner un minuteur (Voice PE,
+satellites ESPHome) : depuis l'appli ou le navigateur, l'assistant répond qu'il ne peut pas en lancer.
+
+Il faut l'image llama.cpp du fork à partir du commit `e8c69c910` : avant, llama.cpp n'autorisait aucun argument
+pour « démarrer un minuteur » (schéma `anyOf` de Home Assistant) et chaque minuteur arrivait vide, refusé par HA.
+Le shim complète : il retrouve « le minuteur de 10 minutes » ou « celui du rôti » (le modèle ne voit pas les
+minuteurs en cours), répond à « combien de temps reste-t-il ? », et programme « éteins la lumière dans
+10 minutes » au lieu de l'éteindre tout de suite.
+
+Jeu de 20 cas (`bench/cases_timers.py`, vérifiés sur les minuteurs réels de HA) : 20/20. Lancer avec ou sans nom,
+plusieurs à la fois, temps restant, annuler par nom ou par durée, ajouter ou retirer du temps, pause, reprise,
+commandes différées.
+
 ## Limites connues
 
 - Demandes implicites inédites : environ 70 % (« Emma veut lire » sans lampe dans sa chambre, « on va se coucher »

@@ -713,6 +713,10 @@ func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Ob
 		}
 		salvage(msg, tools)
 	}
+	if timerStatusCall(body, said, msg, tools) {
+		notes.Set("timer_status", true)
+		setChoice(resp, "finish_reason", "tool_calls")
+	}
 	if badArgs(toolCalls(msg)) {
 		notes.Set("bad_json", true)
 		again, err := call(body)
@@ -768,6 +772,10 @@ func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Ob
 			}
 		}
 		kept = append(kept, calls...)
+	}
+	if later, ok := delayCalls(saidFix, kept, tools, h); ok {
+		notes.Set("delayed", true)
+		kept = later
 	}
 	if cfg.confirmUnlock && !unlockConfirmed(body) {
 		var locks []string

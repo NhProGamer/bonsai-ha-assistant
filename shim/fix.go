@@ -112,6 +112,11 @@ func fixCall(call *Obj, h *House, said string) ([]*Obj, string) {
 			args.Set(k, strings.ToLower(s) == "true")
 		}
 	}
+	if isTimerTool(tool) {
+		fixTimerArgs(tool, args)
+		fn.Set("arguments", PyDumps(args))
+		return []*Obj{call}, ""
+	}
 	domains := domainsOf(args.Get("domain"))
 	if area, ok := args.Get("area").(string); ok && area != "" && !truthy(args.Get("name")) && !h.knownArea(norm(h.Area(area))) {
 		if n, dev := h.Name(area, "", domains); dev != nil {
@@ -469,6 +474,8 @@ func scenesIn(h *House, saidSet map[string]bool) []string {
 }
 
 // salvage turns a tool call written as text into a real tool call.
+var reFuncTag = mustRe(`<function=([A-Za-z0-9_.-]+)>`)
+
 func salvage(msg *Obj, tools []any) {
 	text, _ := msg.Get("content").(string)
 	if truthy(msg.Get("tool_calls")) || text == "" {
@@ -481,6 +488,18 @@ func salvage(msg *Obj, tools []any) {
 		}
 	}
 	sort.SliceStable(names, func(i, j int) bool { return len(names[i]) > len(names[j]) })
+	// "<function=schedule_command>" for the tool "intent__schedule_command": the model dropped the prefix.
+	if m := reFuncTag.Find(text); m != nil && !contains(names, m[1]) {
+		var full []string
+		for _, name := range names {
+			if strings.HasSuffix(name, "__"+m[1]) {
+				full = append(full, name)
+			}
+		}
+		if len(full) == 1 {
+			text = strings.Replace(text, m[0], "<function="+full[0]+">", 1)
+		}
+	}
 	for _, name := range names {
 		if name == "" || !strings.Contains(text, name) {
 			continue
