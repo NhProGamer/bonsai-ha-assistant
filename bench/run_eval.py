@@ -147,7 +147,7 @@ async def main():
     ap.add_argument("--agent", default="conversation.bonsai_9b")
     ap.add_argument("--only", default="")
     ap.add_argument("--reps", type=int, default=1)
-    ap.add_argument("--set", default="main", choices=["main", "holdout", "fresh2", "fresh3", "fresh4", "anon", "timers"])
+    ap.add_argument("--set", default="main", choices=["main", "holdout", "fresh2", "fresh3", "fresh4", "anon", "timers", "weather"])
     a = ap.parse_args()
     pool = C
     if a.set == "holdout":
@@ -162,6 +162,8 @@ async def main():
         from cases_anon import C as pool
     elif a.set == "timers":
         from cases_timers import C as pool
+    elif a.set == "weather":
+        from cases_weather import C as pool
     os.makedirs(RES, exist_ok=True)
     sel = [x for x in a.only.split(",") if x]
     cases = [x for x in pool if not sel or x["id"] in sel or x["cat"] in sel]

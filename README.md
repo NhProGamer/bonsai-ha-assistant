@@ -214,6 +214,22 @@ Cache KV (32k de contexte) : f16 90,5 %, q8_0 90,9 %, q4_0 90,0 % : aucune diff�
 
 Le banc de test (maison simulée, jeux de cas, évaluation) est dans `bench/` : voir `bench/README.md`.
 
+## Météo et prévisions
+
+Home Assistant ne donne au modèle que la météo actuelle (via `GetLiveContext`, si l'entité météo est exposée) :
+aucun outil de prévisions. « Il va pleuvoir demain ? » obtenait donc « je n'ai pas accès à la météo », ou une
+réponse inventée.
+
+Pour les prévisions, ajouter le script [`examples/previsions_meteo.yaml`](examples/previsions_meteo.yaml) :
+Paramètres > Automatisations et scènes > Scripts > Ajouter > Modifier en YAML, coller le contenu sous
+`previsions_meteo:`, remplacer `weather.forecast_maison` par ton entité météo, enregistrer, puis l'exposer dans
+Paramètres > Assistants vocaux > Exposer. Exposé, un script devient un outil dont HA renvoie la réponse au modèle :
+il reçoit les 5 prochains jours avec le jour en clair (« aujourd'hui », « demain », « lundi 21 ») et le ciel en
+français.
+
+Jeu de 10 cas (`bench/cases_weather.py`) : 10/10. Météo actuelle, demain, pluie, parapluie, gel, week-end, et
+une question ne touche jamais au chauffage.
+
 ## Minuteurs et commandes différées
 
 Home Assistant ne donne les outils de minuteur qu'aux satellites qui savent faire sonner un minuteur (Voice PE,

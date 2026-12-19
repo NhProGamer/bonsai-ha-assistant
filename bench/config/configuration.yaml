@@ -83,6 +83,47 @@ script:
           entity_id: [light.l_chevet_thomas, light.l_chevet_julie]
         data:
           brightness_pct: 30
+  previsions_meteo:
+    alias: Prévisions météo
+    description: >-
+      Donne les prévisions météo des prochains jours : ciel, températures, pluie et vent. À utiliser pour demain,
+      les jours suivants, le week-end, ou pour savoir s'il va pleuvoir, neiger, geler ou faire beau aujourd'hui.
+    icon: mdi:weather-partly-rainy
+    mode: parallel
+    variables:
+      meteo: weather.meteo
+    sequence:
+      - action: weather.get_forecasts
+        target:
+          entity_id: "{{ meteo }}"
+        data:
+          type: daily
+        response_variable: brut
+      - variables:
+          resultat: >-
+            {%- set jours = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'] %}
+            {%- set ciel = {'clear-night': 'dégagé', 'cloudy': 'couvert', 'exceptional': 'exceptionnel',
+                 'fog': 'brouillard', 'hail': 'grêle', 'lightning': 'orages', 'lightning-rainy': 'orages et pluie',
+                 'partlycloudy': 'partiellement nuageux', 'pouring': 'fortes pluies', 'rainy': 'pluie',
+                 'snowy': 'neige', 'snowy-rainy': 'pluie et neige', 'sunny': 'ensoleillé', 'windy': 'venteux',
+                 'windy-variant': 'venteux et nuageux'} %}
+            {%- set ns = namespace(out=[]) %}
+            {%- for f in brut[meteo].forecast[:5] %}
+              {%- set d = as_local(as_datetime(f.datetime)).date() %}
+              {%- set ecart = (d - now().date()).days %}
+              {%- set jour = "aujourd'hui" if ecart == 0 else 'demain' if ecart == 1 else jours[d.weekday()] ~ ' ' ~ d.day %}
+              {%- set ns.out = ns.out + [{
+                   'jour': jour,
+                   'ciel': ciel.get(f.condition, f.condition),
+                   'max': f.get('temperature'),
+                   'min': f.get('templow'),
+                   'pluie_mm': f.get('precipitation'),
+                   'risque_pluie': f.get('precipitation_probability'),
+                   'vent_kmh': f.get('wind_speed')}] %}
+            {%- endfor %}
+            {{ {'previsions': ns.out} }}
+      - stop: Prévisions
+        response_variable: resultat
 template:
   - weather:
       - name: Météo
@@ -95,6 +136,7 @@ template:
         wind_speed_unit: "km/h"
         forecast_daily_template: >
           {{ [
+            {"datetime": now().strftime('%Y-%m-%dT12:00:00+01:00'), "condition": "cloudy", "temperature": 6, "templow": -2, "precipitation": 0},
             {"datetime": (now() + timedelta(days=1)).strftime('%Y-%m-%dT12:00:00+01:00'), "condition": "rainy", "temperature": 7, "templow": 2, "precipitation": 6.5},
             {"datetime": (now() + timedelta(days=2)).strftime('%Y-%m-%dT12:00:00+01:00'), "condition": "sunny", "temperature": 5, "templow": -1, "precipitation": 0}
           ] }}
