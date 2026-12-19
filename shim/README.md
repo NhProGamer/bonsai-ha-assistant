@@ -44,7 +44,9 @@ Options (variables d'environnement, valeurs par défaut entre parenthèses) :
 | `SMART_THINK` (1), `SMART_BUDGET` (1024) | réflexion seulement pour les questions de calcul |
 | `CONFIRM_UNLOCK` (1) | confirmation avant tout déverrouillage |
 | `VACUUM_START` (1) | nettoyage d'une pièce -> démarrage de l'aspirateur |
-| `MAX_STEPS` (3), `MAX_TOKENS` (400) | limite d'appels d'outils par demande, longueur des réponses |
+| `MAX_STEPS` (3), `MAX_TOKENS` (400) | limite d'appels d'outils par demande, tokens générés par étape |
+| `CLEAN_SPEECH` (1) | retire emojis et markdown de la réponse, qui est lue à voix haute |
+| `MAX_SENTENCES` (2), `MAX_SPEECH_CHARS` (200) | longueur maximale de la réponse prononcée (0 = sans limite) |
 | `STRIP_PARAMS` (floor,device_class) | paramètres d'outils retirés |
 | `CTX_PLACE` (system) | où placer le bloc `<contexte>` du prompt |
 | `THINK` (0), `THINK_BUDGET` (-1) | réflexion partout (déconseillé) |

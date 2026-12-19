@@ -33,6 +33,9 @@
 //     "je n'entends pas"). A vacuum tool aimed at another device becomes TurnOn; room cleaning becomes a plain
 //     start (VACUUM_START). Tool arguments that are not valid JSON make the shim ask the model once more.
 //  10. THINK turns the model's reasoning on everywhere, THINK_BUDGET caps it.
+//  11. The final answer is read aloud: CLEAN_SPEECH removes emojis and markdown, and the answer is cut to
+//     MAX_SENTENCES sentences and MAX_SPEECH_CHARS characters (lists of states, explained calculations and
+//     general-knowledge essays went past 1,000 characters).
 //
 // Upstream is called without streaming and the answer is replayed to Home Assistant as a stream, so the
 // corrections stay invisible to it.
@@ -57,12 +60,13 @@ import (
 )
 
 type config struct {
-	upstream                                      string
-	strip                                         []string
-	retry, fixArgs, think, confirmUnlock, missing bool
-	smartThink, calcFacts, vacuumStart            bool
-	maxSteps, thinkBudget, maxTokens, smartBudget int
-	ctxPlace, logPath, persona, personaDir        string
+	upstream                                        string
+	strip                                           []string
+	retry, fixArgs, think, confirmUnlock, missing   bool
+	smartThink, calcFacts, vacuumStart, cleanSpeech bool
+	maxSteps, thinkBudget, maxTokens, smartBudget   int
+	maxSentences, maxSpeechChars                    int
+	ctxPlace, logPath, persona, personaDir          string
 }
 
 var cfg config
@@ -90,24 +94,27 @@ func loadConfig() {
 		}
 	}
 	cfg = config{
-		upstream:      strings.TrimRight(env("UPSTREAM", "http://127.0.0.1:8080"), "/"),
-		strip:         strip,
-		retry:         env("RETRY", "1") == "1",
-		fixArgs:       env("FIX_ARGS", "1") == "1",
-		maxSteps:      envInt("MAX_STEPS", 3),
-		think:         env("THINK", "0") == "1",
-		thinkBudget:   envInt("THINK_BUDGET", -1),
-		ctxPlace:      env("CTX_PLACE", "system"),
-		maxTokens:     envInt("MAX_TOKENS", 400),
-		confirmUnlock: env("CONFIRM_UNLOCK", "1") == "1",
-		missing:       env("MISSING", "1") == "1",
-		smartThink:    env("SMART_THINK", "1") == "1",
-		smartBudget:   envInt("SMART_BUDGET", 1024),
-		calcFacts:     env("CALC_FACTS", "1") == "1",
-		vacuumStart:   env("VACUUM_START", "1") == "1",
-		logPath:       os.Getenv("LOG"),
-		persona:       loadPersona(),
-		personaDir:    os.Getenv("PERSONA_DIR"),
+		upstream:       strings.TrimRight(env("UPSTREAM", "http://127.0.0.1:8080"), "/"),
+		strip:          strip,
+		retry:          env("RETRY", "1") == "1",
+		fixArgs:        env("FIX_ARGS", "1") == "1",
+		maxSteps:       envInt("MAX_STEPS", 3),
+		think:          env("THINK", "0") == "1",
+		thinkBudget:    envInt("THINK_BUDGET", -1),
+		ctxPlace:       env("CTX_PLACE", "system"),
+		maxTokens:      envInt("MAX_TOKENS", 400),
+		confirmUnlock:  env("CONFIRM_UNLOCK", "1") == "1",
+		missing:        env("MISSING", "1") == "1",
+		smartThink:     env("SMART_THINK", "1") == "1",
+		smartBudget:    envInt("SMART_BUDGET", 1024),
+		calcFacts:      env("CALC_FACTS", "1") == "1",
+		vacuumStart:    env("VACUUM_START", "1") == "1",
+		cleanSpeech:    env("CLEAN_SPEECH", "1") == "1",
+		maxSentences:   envInt("MAX_SENTENCES", 2),
+		maxSpeechChars: envInt("MAX_SPEECH_CHARS", 200),
+		logPath:        os.Getenv("LOG"),
+		persona:        loadPersona(),
+		personaDir:     os.Getenv("PERSONA_DIR"),
 	}
 }
 
@@ -898,6 +905,7 @@ func handle(w http.ResponseWriter, req *http.Request) {
 		jsonError(w, http.StatusBadGateway, err)
 		return
 	}
+	finishSpeech(resp)
 	writeLog(t0, body, notes, resp)
 	if _, ok := withChoice(resp); !ok {
 		w.Header().Set("Content-Type", "application/json")
