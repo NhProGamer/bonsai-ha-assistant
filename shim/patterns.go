@@ -85,10 +85,12 @@ var areaTools = []string{"HassTurnOn", "HassTurnOff", "HassLightSet", "HassSetVo
 var readOnly = set("alarm_control_panel", "binary_sensor", "sensor", "weather", "camera", "event")
 
 var scriptHints = map[string]string{
-	"depart":  "pars part partons quitte quittons sors sortons absent absents vacances week end depart",
-	"reveil":  "reveil reveille leve levons debout matin",
-	"nuit":    "dormir dors couche couchons dodo nuit",
-	"film":    "film films serie cinema",
-	"diner":   "diner repas mange table",
-	"arrivee": "rentre rentrons arrive arrivons retour",
+	"depart":    "pars part partons quitte quittons sors sortons absent absents vacances week end depart",
+	"reveil":    "reveil reveille leve levons debout matin",
+	"nuit":      "dormir dors couche couchons dodo nuit",
+	"film":      "film films serie cinema",
+	"diner":     "diner repas mange table",
+	"arrivee":   "rentre rentrons arrive arrivons retour",
+	"meteo":     "demain fera ferat aujourd nuit soir week semaine combien meteo temps pleuvoir pleut pluie pleuvra neige neiger neigera beau soleil gele geler gel geleras gelera vent orage orages parapluie parasol previsions temperature",
+	"prevision": "demain fera ferat aujourd nuit soir week semaine combien meteo temps pleuvoir pleut pluie pleuvra neige neiger neigera beau soleil gele geler gelera vent orage orages parapluie previsions",
 }

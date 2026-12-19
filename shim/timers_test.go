@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTimerArgs(t *testing.T) {
 	for _, c := range []struct{ tool, in, want string }{
@@ -129,5 +132,31 @@ func TestPlaybackRetry(t *testing.T) {
 	}
 	if playbackRetryBody(body, "Pause la télé du salon et dis-moi l'heure", msg) != nil {
 		t.Error("retried a longer request")
+	}
+}
+
+func TestQuestionRetryReadsOnly(t *testing.T) {
+	v, _ := Decode([]byte(`[
+		{"type": "function", "function": {"name": "homeassistant__GetLiveContext"}},
+		{"type": "function", "function": {"name": "climate__HassClimateSetTemperature"}},
+		{"type": "function", "function": {"name": "script__previsions_meteo"}},
+		{"type": "function", "function": {"name": "script__depart_maison"}}]`))
+	var names []string
+	for _, x := range readTools(v.([]any), "Il gèle cette nuit ?") {
+		names = append(names, x.(*Obj).ObjAt("function").Str("name"))
+	}
+	if strings.Join(names, ",") != "homeassistant__GetLiveContext,script__previsions_meteo" {
+		t.Errorf("read tools: %v", names)
+	}
+	for _, q := range []string{"Il fera combien demain ?", "Il va pleuvoir demain ?", "Je dois prendre un parapluie demain ?", "Il fera beau lundi ?"} {
+		if !scriptFits("previsions_meteo", q) {
+			t.Errorf("forecast script refused for %q", q)
+		}
+	}
+	if reRealQuestion.Search("Le salon est plein de miettes") || !reRealQuestion.Search("Il gèle cette nuit ?") {
+		t.Error("real question pattern")
+	}
+	if scriptFits("previsions_meteo", "Allume la lumière de la cuisine") {
+		t.Error("forecast script fits a light command")
 	}
 }

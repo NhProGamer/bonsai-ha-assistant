@@ -372,6 +372,32 @@ func needsRetry(body, msg *Obj, h *House) bool {
 	return false
 }
 
+var (
+	// A real question: "Le salon est plein de miettes" matches reQuestion ("le ... est") but asks for the vacuum.
+	reRealQuestion = mustRe(`(?i)\?|^\W*(quel|quelle|quels|quelles|combien|est-ce|qu'est|o[uù] |quand|comment|pourquoi)\b`)
+	reListWord     = mustRe(`(?i)\bliste|courses|t[âa]ches`)
+)
+
+// readTools keeps the tools that only read: the live context, the date, timers, the lists when the request
+// names one, and the scripts that fit the request (a weather forecast script, for one). With more tools the
+// model wandered off to the shopping list or a media search.
+func readTools(tools []any, said string) []any {
+	var kept []any
+	for _, t := range tools {
+		to, ok := t.(*Obj)
+		if !ok {
+			continue
+		}
+		name := to.ObjAt("function").Str("name")
+		if endsWithAny(name, "GetLiveContext", "GetDateTime", "HassTimerStatus") ||
+			(strings.HasSuffix(name, "get_items") && reListWord.Search(said)) ||
+			(strings.HasPrefix(name, "script__") && scriptFits(strings.TrimPrefix(name, "script__"), said)) {
+			kept = append(kept, t)
+		}
+	}
+	return kept
+}
+
 // moveContext moves the <contexte> block (states, time) to the end of the system message so the long,
 // stable part of the prompt stays in llama-server's prompt cache.
 func moveContext(body *Obj) {
@@ -704,7 +730,15 @@ func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Ob
 	salvage(msg, tools)
 	if needsRetry(body, msg, h) {
 		notes.Set("retried", msg.Get("content"))
-		resp, err = call(copyWith(body, "tool_choice", "required"))
+		again := copyWith(body, "tool_choice", "required")
+		// Forced to call a tool, a question ("Il gèle cette nuit ?") could end in an action: lower the heating.
+		// A question only gets the tools that read, and keeps its first answer if it reads nothing.
+		asking := reRealQuestion.Search(said) && !reCommand.Search(said)
+		if asking {
+			again = copyWith(again, "tools", readTools(tools, said))
+		}
+		first, firstMsg := resp, msg
+		resp, err = call(again)
 		if err != nil {
 			return nil, err
 		}
@@ -712,6 +746,9 @@ func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Ob
 			return resp, nil
 		}
 		salvage(msg, tools)
+		if asking && !truthy(msg.Get("tool_calls")) {
+			resp, msg = first, firstMsg
+		}
 	}
 	if again := playbackRetryBody(body, said, msg); again != nil {
 		notes.Set("playback_retry", true)
