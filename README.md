@@ -158,6 +158,21 @@ Options : `RETRY`, `FIX_ARGS`, `CONFIRM_UNLOCK`, `MISSING`, `CALC_FACTS`, `SMART
    Exposer seulement ce qui est utile. **Attention** : si vous modifiez les alias par l'API, gardez le nom de
    l'entité dans la liste (valeur `null`), sinon l'appareil arrive sans nom chez le modèle.
 
+## Personnalité (optionnel)
+
+`persona-glados.txt` fait parler l'assistant comme GLaDOS : réponse exacte d'abord, puis une courte remarque
+sèche et passive-agressive (« Le plafonnier chez Emma est maintenant éteint. C'est noté, mais je suppose que tu as
+besoin de lumière pour quelque chose de plus intéressant que de respirer. »). Ne pas le mettre dans le prompt de
+Home Assistant : une consigne de personnalité dans le prompt fait choisir de mauvais outils au modèle (95,3 % ->
+87,1 % sur le jeu de contrôle). Le shim l'ajoute seulement quand le modèle formule sa réponse après une action :
+94,1 %, soit un cas de différence. Latence médiane 1,3 s au lieu de 0,8 s (réponses plus longues).
+
+- Shim compilé : `PERSONA_FILE=/chemin/persona-glados.txt ./ha-shim`.
+- Docker Compose : décommenter les lignes `PERSONA_FILE` et `volumes` du service `shim` dans
+  `docker-compose.yml`, puis `docker compose up -d`.
+
+On peut écrire sa propre personnalité dans un autre fichier, sur le même modèle.
+
 ## Résultats
 
 Maison simulée réaliste : 94 appareils, 18 pièces, 3 niveaux, famille de 4 (3 comptes), 6 satellites,
