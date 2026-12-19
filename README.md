@@ -29,12 +29,18 @@ HOST=0.0.0.0 ./serve-ha.sh     # port 8080, 32k de contexte, KV q8_0, ~3,9 Go de
 
 ## 2. Lancer le shim (indispensable)
 
+Version Go, recommandée (binaire statique, 7 Mo de RAM au repos, 15 Mo au plus) :
+
 ```bash
-pip install aiohttp
-HOST=0.0.0.0 python ha_shim.py   # port 8081 -> 8080
+cd shim && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ha-shim .
+HOST=0.0.0.0 ./ha-shim           # port 8081 -> 8080
 ```
 
-Ce qu'il corrige (détails en tête du fichier) :
+La version Python d'origine (`ha_shim.py`, 46 à 48 Mo de RAM) fait exactement la même chose et sert de référence :
+`pip install aiohttp`, puis `HOST=0.0.0.0 python ha_shim.py`. Voir `shim/README.md` pour les options et la
+vérification de parité entre les deux.
+
+Ce qu'il corrige (détails en tête de `ha_shim.py`) :
 - noms et pièces : une seule valeur exacte au lieu de « Salon, séjour », noms partiels ou mal orthographiés, mauvais domaine ;
 - un étage ou « toute la maison » donné comme pièce devient un appel par pièce ;
 - un satellite vocal sans pièce précisée : la pièce du satellite est utilisée ;
