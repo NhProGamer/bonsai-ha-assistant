@@ -9,6 +9,8 @@ résultat est vérifié sur l'état réel des appareils (y compris l'absence de 
 - `setup.py` : crée dans HA les étages, pièces, alias, l'exposition à Assist, les comptes Thomas / Julie / Léo.
 - `cases.py` (232 cas de réglage), `cases_holdout.py` (85 de contrôle), `cases_fresh2/3/4.py` (jeux neufs :
   implicite, appareils inexistants, calculs, commandes courantes).
+- `cases_timers.py` (20 cas) : minuteurs et commandes différées depuis un satellite ; les satellites simulés
+  font sonner les minuteurs (comme un Voice PE) et `sensor.sim_timers` liste les minuteurs actifs.
 - `cases_anon.py` (10 cas) : requêtes d'un satellite qui ne dit pas qui parle (compte hors famille), pour
   « ma chambre » / « mon volet » selon la pièce du satellite.
 - `run_eval.py` : joue les cas via l'API conversation de HA (par utilisateur, par satellite, en multi-tours).
