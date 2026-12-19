@@ -1,9 +1,85 @@
 # Bonsai 9B comme assistant Home Assistant
 
 Configuration testée sur Home Assistant 2026.12 (intégration native **llama.cpp**), RTX 3060.
-Trois pièces : le serveur LLM, le shim (proxy correcteur) et le prompt.
+Trois pièces : le serveur LLM, le shim (proxy correcteur) et le prompt. Le plus simple est Docker Compose
+(serveur et shim d'un coup) ; l'installation sans Docker est décrite ensuite.
 
-## 1. Lancer le serveur LLM (sur le PC avec la 3060)
+## Démarrage rapide avec Docker (recommandé)
+
+Tout tourne sur le PC qui a la carte graphique : `llama-server` (notre fork de llama.cpp, avec le modèle
+téléchargé depuis Hugging Face) et le shim, que Home Assistant appelle sur le port 8081.
+
+```
+Home Assistant ──► shim :8081 ──► llama-server :8080 (GPU) ──► modèle Bonsai 9B (Hugging Face, 2,2 Go)
+```
+
+### Prérequis
+
+- Une carte NVIDIA RTX 30xx (l'image est compilée pour cette génération uniquement, sm_86), 4 Go de VRAM libres.
+- Le pilote NVIDIA 570 ou plus récent (l'image utilise CUDA 12.8) : `nvidia-smi` doit répondre.
+- Docker avec le plugin Compose, et le NVIDIA Container Toolkit, qui donne le GPU aux conteneurs. Sur
+  Ubuntu ou Debian :
+  ```bash
+  curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \
+    | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+  curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+    | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' \
+    | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+  sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
+  sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
+  docker run --rm --gpus all ubuntu nvidia-smi     # doit afficher la carte
+  ```
+
+### Lancer
+
+```bash
+git clone https://github.com/NhProGamer/bonsai-ha-assistant && cd bonsai-ha-assistant
+docker compose up -d
+```
+
+Au premier démarrage, `llama-server` télécharge le modèle
+([NhPro/Ternary-Bonsai-2-9B-MTP-GGUF](https://huggingface.co/NhPro/Ternary-Bonsai-2-9B-MTP-GGUF)) dans le
+volume `models`, puis le charge sur le GPU ; le shim démarre quand le serveur est prêt. Suivre le démarrage :
+
+```bash
+docker compose logs -f llama     # attendre « model loaded » puis « listening on http://0.0.0.0:8080 »
+docker compose ps                # llama doit être « healthy », shim « running »
+```
+
+### Vérifier
+
+```bash
+curl http://localhost:8081/v1/models
+curl http://localhost:8081/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Combien font 12 fois 7 ?"}]}'
+```
+
+La deuxième commande doit renvoyer une réponse avec 84. Ensuite, brancher Home Assistant sur
+`http://<ip-du-pc>:8081/v1` (section 3 ci-dessous) ; c'est la seule adresse dont HA a besoin.
+
+### Mettre à jour, arrêter
+
+```bash
+docker compose pull && docker compose up -d     # nouvelles images du fork et du shim
+docker compose down                             # arrêter (le modèle reste dans le volume models)
+```
+
+### En cas de problème
+
+- `could not select device driver "nvidia"` : le NVIDIA Container Toolkit n'est pas installé ou Docker n'a pas
+  été redémarré après `nvidia-ctk runtime configure`.
+- `no kernel image is available for execution on the device` : la carte n'est pas une RTX 30xx. Changer
+  `CUDA_DOCKER_ARCH` dans `.github/workflows/docker-rtx3060.yml` du fork (89 pour une RTX 40xx) et reconstruire
+  l'image, ou compiler llama.cpp soi-même (section 1).
+- Le shim reste en attente (`Created`) : `llama` n'est pas encore « healthy » ; voir ses logs (téléchargement,
+  manque de VRAM).
+- Home Assistant sur une autre machine n'arrive pas à joindre le port 8081 : ouvrir ce port dans le pare-feu du PC.
+- Pour régler une option du shim (`shim/README.md`), l'ajouter sous `environment:` du service `shim` dans
+  `docker-compose.yml`, puis `docker compose up -d`.
+
+## Installation sans Docker
+
+### 1. Lancer le serveur LLM (sur le PC avec la 3060)
 
 ```bash
 LLAMA_BIN=/chemin/llama.cpp/build/bin MODEL=/chemin/Ternary-Bonsai-2-9B-PTQ1_0-MTP-Q4_0-dh64k.gguf \
@@ -23,25 +99,14 @@ HOST=0.0.0.0 ./serve-ha.sh     # port 8080, 32k de contexte, KV q8_0, ~3,9 Go de
   git clone -b rtx3060-fixes https://github.com/NhProGamer/llama.cpp && cd llama.cpp
   cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86 && cmake --build build -j --target llama-server
   ```
-- Ou, sans rien compiler, l'image Docker de cette branche (CUDA 12.8, compilée pour RTX 30xx uniquement, sm_86 ;
-  il faut le NVIDIA Container Toolkit) :
-  ```bash
-  docker run -d --gpus all -p 8080:8080 -v /chemin/modeles:/models -e LLAMA_MTP_CHAIN=1 \
-    ghcr.io/nhprogamer/llama.cpp:rtx3060-server-cuda \
-    -m /models/Ternary-Bonsai-2-9B-PTQ1_0-MTP-Q4_0-dh64k.gguf --host 0.0.0.0 --port 8080 \
-    -ngl 99 -fa on -c 32768 -np 1 -ctk q8_0 -ctv q8_0 \
-    --spec-type draft-mtp --spec-draft-n-min 0 --spec-draft-p-min 0 --spec-draft-n-max 2 -bs \
-    --checkpoint-every-nt 512 --ctx-checkpoints 64 --reasoning off --alias bonsai-9b
-  ```
-  Ce sont les options de `serve-ha.sh`. Le `llama-server` de l'image, lancé sur une 3060, va aussi vite que la
-  compilation locale ; la commande `docker run` elle-même n'a pas pu être essayée (pas de Docker sur la machine de test).
 - `--checkpoint-every-nt 512` est important : le modèle est hybride (couches récurrentes), llama-server ne peut
   reprendre son cache qu'à un checkpoint. Sans lui, chaque changement d'utilisateur ou d'état recalcule les
   8 500 tokens du prompt (5 s) ; avec, la latence p90 passe à 2,1 s.
 
-## 2. Lancer le shim (indispensable)
+### 2. Lancer le shim (indispensable)
 
-Un binaire Go statique, sans dépendance (7 Mo de RAM au repos, 15 Mo au plus). Avec Docker (amd64 et arm64) :
+Un binaire Go statique, sans dépendance (7 Mo de RAM au repos, 15 Mo au plus). Seul avec Docker (amd64 et
+arm64, par exemple sur la machine de Home Assistant) :
 
 ```bash
 docker run -d -p 8081:8081 -e UPSTREAM=http://<ip-du-pc>:8080 ghcr.io/nhprogamer/ha-shim:latest

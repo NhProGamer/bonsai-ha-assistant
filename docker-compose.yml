@@ -1,0 +1,84 @@
+# Bonsai 9B assistant for Home Assistant: llama-server (llama.cpp fork with the RTX 30xx fixes) + ha-shim.
+# Home Assistant connects to http://<this machine>:8081/v1. Needs the NVIDIA Container Toolkit; see README.md.
+name: bonsai-ha
+
+services:
+  llama:
+    image: ghcr.io/nhprogamer/llama.cpp:rtx3060-server-cuda
+    restart: unless-stopped
+    environment:
+      LLAMA_MTP_CHAIN: "1"
+      # The model (2.2 GB) is downloaded here from Hugging Face on the first start, then reused.
+      LLAMA_CACHE: /models
+    volumes:
+      - models:/models
+    # Same options as serve-ha.sh. --checkpoint-every-nt keeps the 8k-token prompt cached between requests.
+    command:
+      - -hf
+      - NhPro/Ternary-Bonsai-2-9B-MTP-GGUF
+      - --hf-file
+      - Ternary-Bonsai-2-9B-PTQ1_0-MTP-Q4_0-dh64k.gguf
+      - --alias
+      - bonsai-9b
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -ngl
+      - "99"
+      - -fa
+      - "on"
+      - -c
+      - "32768"
+      - -np
+      - "1"
+      - -ctk
+      - q8_0
+      - -ctv
+      - q8_0
+      - --spec-type
+      - draft-mtp
+      - --spec-draft-n-min
+      - "0"
+      - --spec-draft-p-min
+      - "0"
+      - --spec-draft-n-max
+      - "2"
+      - -bs
+      - --checkpoint-every-nt
+      - "512"
+      - --ctx-checkpoints
+      - "64"
+      - --reasoning
+      - "off"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      # Leaves time for the first download.
+      start_period: 20m
+    # Uncomment to reach llama-server directly from this machine (debugging).
+    # ports:
+    #   - "127.0.0.1:8080:8080"
+
+  shim:
+    image: ghcr.io/nhprogamer/ha-shim:latest
+    restart: unless-stopped
+    environment:
+      UPSTREAM: http://llama:8080
+    ports:
+      - "8081:8081"
+    depends_on:
+      llama:
+        condition: service_healthy
+
+volumes:
+  models:
