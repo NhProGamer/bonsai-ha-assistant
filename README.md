@@ -23,6 +23,18 @@ HOST=0.0.0.0 ./serve-ha.sh     # port 8080, 32k de contexte, KV q8_0, ~3,9 Go de
   git clone -b rtx3060-fixes https://github.com/NhProGamer/llama.cpp && cd llama.cpp
   cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86 && cmake --build build -j --target llama-server
   ```
+- Ou, sans rien compiler, l'image Docker de cette branche (CUDA 12.8, compilée pour RTX 30xx uniquement, sm_86 ;
+  il faut le NVIDIA Container Toolkit) :
+  ```bash
+  docker run -d --gpus all -p 8080:8080 -v /chemin/modeles:/models -e LLAMA_MTP_CHAIN=1 \
+    ghcr.io/nhprogamer/llama.cpp:rtx3060-server-cuda \
+    -m /models/Ternary-Bonsai-2-9B-PTQ1_0-MTP-Q4_0-dh64k.gguf --host 0.0.0.0 --port 8080 \
+    -ngl 99 -fa on -c 32768 -np 1 -ctk q8_0 -ctv q8_0 \
+    --spec-type draft-mtp --spec-draft-n-min 0 --spec-draft-p-min 0 --spec-draft-n-max 2 -bs \
+    --checkpoint-every-nt 512 --ctx-checkpoints 64 --reasoning off --alias bonsai-9b
+  ```
+  Ce sont les options de `serve-ha.sh`. Le `llama-server` de l'image, lancé sur une 3060, va aussi vite que la
+  compilation locale ; la commande `docker run` elle-même n'a pas pu être essayée (pas de Docker sur la machine de test).
 - `--checkpoint-every-nt 512` est important : le modèle est hybride (couches récurrentes), llama-server ne peut
   reprendre son cache qu'à un checkpoint. Sans lui, chaque changement d'utilisateur ou d'état recalcule les
   8 500 tokens du prompt (5 s) ; avec, la latence p90 passe à 2,1 s.
