@@ -153,7 +153,14 @@ Options : `RETRY`, `FIX_ARGS`, `CONFIRM_UNLOCK`, `MISSING`, `CALC_FACTS`, `SMART
      Le prompt est un template HA : il récupère tout seul la personne qui parle, la pièce du satellite,
      les étages et l'état actuel des appareils.
    - **API LLM** : Assist. Décocher **Paramètres recommandés**, puis **Température = 0**.
-3. Paramètres -> Assistants vocaux : choisir cet agent. Un compte HA par personne (le prénom du compte sert à « ma chambre »).
+3. Paramètres -> Assistants vocaux : choisir cet agent.
+
+   **Qui parle ?** Depuis l'appli ou le navigateur, HA donne au prompt le prénom du compte connecté : « ma
+   chambre » est sa chambre. Un satellite vocal, lui, n'est lié à aucun compte : HA ne sait pas qui parle.
+   Le prompt prend alors la pièce du satellite : un satellite dans la chambre de Léo fait de « ma chambre »
+   la chambre de Léo (une chambre partagée donne la pièce, mais pas le chevet). Ailleurs (salon, cuisine),
+   l'assistant demande « de quelle chambre ? », ou suppose la personne indiquée dans `par_defaut` en haut
+   du prompt (pratique si vous vivez seul).
 4. Chaque appareil exposé doit avoir une pièce. Les étages doivent être définis (Paramètres -> Zones).
    Exposer seulement ce qui est utile. **Attention** : si vous modifiez les alias par l'API, gardez le nom de
    l'entité dans la liste (valeur `null`), sinon l'appareil arrive sans nom chez le modèle.
