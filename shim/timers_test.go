@@ -96,6 +96,13 @@ func TestTimerStatusAndSalvage(t *testing.T) {
 			t.Errorf("%v: got %v", c.turns, got)
 		}
 	}
+	alarm := NewObj()
+	alarm.Set("content", "<tool_call>\n<function=intentHassTurnOn>\n<parameter=name>\nAlarme\n</parameter>\n</function>\n</tool_call>")
+	v, _ := Decode([]byte(`{"type": "function", "function": {"name": "intent__HassTurnOn"}}`))
+	salvage(alarm, append(tools, v))
+	if c := toolCalls(alarm); len(c) != 1 || c[0].(*Obj).ObjAt("function").Str("name") != "intent__HassTurnOn" {
+		t.Errorf("salvage without underscores: %s", Encode(alarm))
+	}
 	msg := NewObj()
 	msg.Set("content", "<tool_call>\n<function=schedule_command>\n<parameter=command>\nFermer le volet cuisine\n</parameter>\n<parameter=minutes>\n30\n</parameter>\n</function>\n</tool_call>")
 	salvage(msg, tools)

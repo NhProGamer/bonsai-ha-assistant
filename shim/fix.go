@@ -488,11 +488,13 @@ func salvage(msg *Obj, tools []any) {
 		}
 	}
 	sort.SliceStable(names, func(i, j int) bool { return len(names[i]) > len(names[j]) })
-	// "<function=schedule_command>" for the tool "intent__schedule_command": the model dropped the prefix.
+	// "<function=schedule_command>" or "<function=intentHassTurnOn>" for "intent__schedule_command" and
+	// "intent__HassTurnOn": the model dropped the prefix or the underscores.
 	if m := reFuncTag.Find(text); m != nil && !contains(names, m[1]) {
+		squash := func(s string) string { return strings.ToLower(strings.ReplaceAll(s, "_", "")) }
 		var full []string
 		for _, name := range names {
-			if strings.HasSuffix(name, "__"+m[1]) {
+			if strings.HasSuffix(name, "__"+m[1]) || squash(name) == squash(m[1]) {
 				full = append(full, name)
 			}
 		}

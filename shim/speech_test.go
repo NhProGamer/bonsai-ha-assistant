@@ -10,6 +10,8 @@ func TestSpeech(t *testing.T) {
 		{"Les lumières allumées :\n- Plafonnier salon\n- Lampadaire", "Les lumières allumées : Plafonnier salon, Lampadaire"},
 		{"Le volet « Chambre d'Emma » est fermé.", "Le volet « Chambre d'Emma » est fermé."},
 		{"Il y a 3,5 kWh. Fin", "Il y a 3,5 kWh. Fin"},
+		{"<tool_call>\n<function=intentHassTurnOn>\n<parameter=name>\nAlarme\n</parameter>\n</function>\n</tool_call>", ""},
+		{"Je ne peux pas. <function=x><parameter=a>1</parameter></function>", "Je ne peux pas."},
 		{"Plafonnier salon : allumé à 80 %\nPlafonnier (Chambre de Léo) : allumé à 100 %\nPlafonnier (Chambre d'Emma) : allumé à 100 %\nPlafonnier (Chambre d'amis) : allumé à 100 %\nPlafonnier bureau : éteint\nPlafonnier entrée : éteint\n\nQuel plafonnier voulez-vous allumer ?", "Quel plafonnier voulez-vous allumer ?"},
 		{"Plafonnier salon : allumé à 80 %\nPlafonnier bureau : éteint\nPlafonnier entrée : éteint\nPlafonnier (Chambre d'amis) : allumé à 100 %\nPlafonnier (Chambre d'Emma) : allumé à 100 %\n\nQuel plafonnier voulez-vous allumer ? Précisez la pièce.\n\nSi vous voulez tous les plafonniers, je peux les activer tous.", "Quel plafonnier voulez-vous allumer ?"},
 		{"Il fait 20 °C. Tu veux que je monte le chauffage ?", "Il fait 20 °C. Tu veux que je monte le chauffage ?"},

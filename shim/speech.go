@@ -10,6 +10,9 @@ import (
 // speech reads all of it, so the final answer is cleaned and cut here rather than asked for in the prompt.
 
 var (
+	// A tool call the model wrote as text: never read aloud.
+	reToolBlock   = mustRe(`(?s)<tool_call>.*?(</tool_call>|$)|<function=[^>]*>.*?(</function>|$)`)
+	reToolMarkup  = mustRe(`</?(tool_call|function|parameter)[^>]*>`)
 	reSentenceEnd = mustRe(`[.!?…]+["»)]?\s+`)
 	reMarkdown    = mustRe(`(?m)^\s*(#+|[-*•]|\d+[.)])\s+`)
 	reSpaces      = mustRe(`\s+`)
@@ -28,8 +31,20 @@ func isEmoji(r rune) bool {
 	return false
 }
 
-// cleanSpeech removes emojis and markdown and puts the answer on one line.
+// anyUnlock reports whether one of the calls unlocks a door.
+func anyUnlock(calls []*Obj, h *House) bool {
+	for _, c := range calls {
+		if isUnlock(c, h) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// cleanSpeech removes emojis, markdown and tool call markup and puts the answer on one line.
 func cleanSpeech(s string) string {
+	s = reToolBlock.re.ReplaceAllString(s, "")
+	s = reToolMarkup.re.ReplaceAllString(s, "")
 	s = reMarkdown.re.ReplaceAllString(s, "")
 	s = strings.NewReplacer("**", "", "__", "", "`", "", "*", "").Replace(s)
 	var b strings.Builder
@@ -115,6 +130,9 @@ func finishSpeech(resp *Obj) {
 	}
 	if cfg.cleanSpeech {
 		text = cleanSpeech(text)
+		if text == "" {
+			text = "Je n'ai pas compris la demande, peux-tu reformuler ?"
+		}
 	}
 	text = shortenSpeech(text, cfg.maxSentences, cfg.maxSpeechChars)
 	msg.Set("content", text)

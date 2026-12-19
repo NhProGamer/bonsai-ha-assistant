@@ -831,8 +831,35 @@ func complete(body *Obj, h *House, notes *Obj, second bool, persona string) (*Ob
 		}
 		if m, ok := withChoice(resp); ok {
 			m.Set("tool_calls", nil)
+			// Even without tools the model may write a call as text. It runs if the guards accept it now,
+			// otherwise it must not be read aloud.
+			salvage(m, tools)
+			if calls := toolCalls(m); len(calls) > 0 {
+				m.Set("tool_calls", nil)
+				m.Set("content", "")
+				var again []*Obj
+				ok := true
+				for _, c := range calls {
+					fixed, ref := fixCall(c.(*Obj), h, saidFix)
+					ok = ok && ref == ""
+					again = append(again, fixed...)
+				}
+				if later, delayed := delayCalls(saidFix, again, tools, h); delayed {
+					again = later
+				}
+				if ok && len(again) > 0 && !(cfg.confirmUnlock && anyUnlock(again, h)) {
+					notes.Set("salvaged_after_refusal", true)
+					list := make([]any, len(again))
+					for i, k := range again {
+						list[i] = k
+					}
+					m.Set("tool_calls", list)
+					setChoice(resp, "finish_reason", "tool_calls")
+					return resp, nil
+				}
+			}
 			c, _ := m.Get("content").(string)
-			if reClaim.Search(c) || strings.TrimSpace(c) == "" {
+			if reClaim.Search(c) || strings.TrimSpace(c) == "" || reToolMarkup.Search(c) {
 				m.Set("content", "Je n'ai pas pu le faire : "+strings.Join(refused, ", ")+".")
 			}
 		}
