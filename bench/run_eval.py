@@ -7,7 +7,7 @@ Reads the shim log SHIM_LOG (default results/llm_log.jsonl) to report retries an
 import argparse, asyncio, fnmatch, json, os, sys, time
 import aiohttp
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hactl import WS, URL, SECRETS, HERE
+from hactl import WS, URL, SECRETS, HERE, token as admin_token
 from cases import C
 
 RES = os.environ.get("BENCH_RESULTS", os.path.join(HERE, "results"))
@@ -106,7 +106,8 @@ def read_log(start):
 async def run_case(w, users, case, agent, devmap):
     S0 = await reset(w, case["pre"])
     before = sig(S0)
-    tok = await users.token(case["user"])
+    # user None: the admin account, outside the family, as a voice satellite that does not identify anyone
+    tok = await users.token(case["user"]) if case["user"] else admin_token()
     dev = devmap.get(case["sat"]) if case["sat"] else None
     l0 = log_len()
     conv, speeches, t0 = None, [], time.time()
@@ -146,7 +147,7 @@ async def main():
     ap.add_argument("--agent", default="conversation.bonsai_9b")
     ap.add_argument("--only", default="")
     ap.add_argument("--reps", type=int, default=1)
-    ap.add_argument("--set", default="main", choices=["main", "holdout", "fresh2", "fresh3", "fresh4"])
+    ap.add_argument("--set", default="main", choices=["main", "holdout", "fresh2", "fresh3", "fresh4", "anon"])
     a = ap.parse_args()
     pool = C
     if a.set == "holdout":
@@ -157,6 +158,8 @@ async def main():
         from cases_fresh3 import C as pool
     elif a.set == "fresh4":
         from cases_fresh4 import C as pool
+    elif a.set == "anon":
+        from cases_anon import C as pool
     os.makedirs(RES, exist_ok=True)
     sel = [x for x in a.only.split(",") if x]
     cases = [x for x in pool if not sel or x["id"] in sel or x["cat"] in sel]
