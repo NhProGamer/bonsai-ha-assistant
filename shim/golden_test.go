@@ -1,7 +1,8 @@
 package main
 
-// Differential test against the Python shim: DIFF_CASES=cases.json go test -run TestDiff
-// cases.json comes from parity/export.py, which runs ha_shim.py on logged requests (see parity/README.md).
+// Golden tests: testdata/golden.json holds requests from the bench (five versions of the test house's prompt)
+// and what the original Python shim answered for them. The Go port matched it on 41118 such cases before the
+// Python version was retired; these keep the behavior from drifting.
 
 import (
 	"encoding/json"
@@ -18,6 +19,7 @@ import (
 type diffFile struct {
 	Systems map[string]string `json:"systems"`
 	Cases   []json.RawMessage `json:"cases"`
+	Calc    []calcCase        `json:"calc"`
 }
 
 func houseSummary(h *House) map[string]any {
@@ -116,13 +118,11 @@ func normalizeForJSON(v any) any {
 	return v
 }
 
-func TestDiff(t *testing.T) {
-	path := os.Getenv("DIFF_CASES")
-	if path == "" {
-		t.Skip("DIFF_CASES not set")
-	}
+const golden = "testdata/golden.json"
+
+func TestGolden(t *testing.T) {
 	loadConfig()
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,6 @@ func TestDiff(t *testing.T) {
 	for k, n := range total {
 		t.Logf("%-6s %5d cases, %d differ", k, n, fails[k])
 	}
-	_ = time.Now
 }
 
 // dropNow removes the "maintenant" line, which depends on the clock when the prompt has no date line.
@@ -248,30 +247,30 @@ func dropNow(v any) {
 	m["calc"] = nzA(kept)
 }
 
-// Synthetic calculator texts: DIFF_CALC=synth.json go test -run TestCalc
+type calcCase struct {
+	Text string   `json:"text"`
+	Now  string   `json:"now"`
+	Want []string `json:"want"`
+}
+
+// TestCalc runs the calculator on synthetic texts (decimals, rounding, months, number words, holidays) at
+// several dates, including the end of a month and a leap day.
 func TestCalc(t *testing.T) {
-	path := os.Getenv("DIFF_CALC")
-	if path == "" {
-		t.Skip("DIFF_CALC not set")
-	}
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cases []struct {
-		Text string   `json:"text"`
-		Now  string   `json:"now"`
-		Want []string `json:"want"`
+	var f diffFile
+	if err := json.Unmarshal(raw, &f); err != nil {
+		t.Fatal(err)
 	}
-	json.Unmarshal(raw, &cases)
-	bad := 0
-	for _, c := range cases {
+	if len(f.Calc) == 0 {
+		t.Fatal("no calculator cases")
+	}
+	for _, c := range f.Calc {
 		now, _ := time.Parse("2006-01-02T15:04:05", c.Now)
-		got := nz(calcFacts(c.Text, now))
-		if !reflect.DeepEqual(got, nz(c.Want)) {
-			bad++
+		if got := nz(calcFacts(c.Text, now)); !reflect.DeepEqual(got, nz(c.Want)) {
 			t.Errorf("%s %q\n got %q\nwant %q", c.Now, c.Text, got, c.Want)
 		}
 	}
-	t.Logf("%d cases, %d differ", len(cases), bad)
 }

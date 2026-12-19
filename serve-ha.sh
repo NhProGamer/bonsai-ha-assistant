@@ -3,7 +3,7 @@
 #   LLAMA_BIN  directory holding llama-server built from https://github.com/PrismML-Eng/llama.cpp
 #   MODEL      the GGUF from https://huggingface.co/NhPro/Ternary-Bonsai-2-9B-MTP-GGUF
 #   HOST=0.0.0.0 if Home Assistant runs on another machine; CTX (default 32768); PORT (default 8080)
-# Thinking stays off here: ha_shim.py turns it on per request for calculations only.
+# Thinking stays off here: the shim (shim/) turns it on per request for calculations only.
 # --checkpoint-every-nt: the model is hybrid (recurrent layers), so llama-server can only reuse its cache from a
 # saved checkpoint; dense checkpoints keep the 8k-token tools + device list cached when the end of the prompt
 # changes (who speaks, current states): p90 latency 5.4 s -> 2.1 s on an RTX 3060.

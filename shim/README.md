@@ -1,18 +1,27 @@
-# ha-shim (Go)
+# ha-shim
 
-Portage en Go de `../ha_shim.py`, même comportement et mêmes options, sans dépendance : un binaire statique de
-7,6 Mo qui occupe 7 Mo de RAM au repos et 15 Mo au plus sous charge, contre 46 à 48 Mo pour la version Python.
+Proxy entre Home Assistant et llama-server, qui corrige ce qu'un modèle de 9B rate avec les outils de Home
+Assistant (la liste complète est en tête de `main.go`). Binaire statique de 7,6 Mo, sans dépendance, qui occupe
+7 Mo de RAM au repos et 15 Mo au plus sous charge.
+
+## Image Docker
+
+`ghcr.io/nhprogamer/ha-shim:latest`, pour linux/amd64 et linux/arm64 (Raspberry Pi 4/5), publiée à chaque
+modification de `shim/` sur `main`. Elle écoute sur 8081 et vise `http://llama:8080` par défaut :
+
+```bash
+docker run -d --name ha-shim -p 8081:8081 -e UPSTREAM=http://<ip-du-pc>:8080 ghcr.io/nhprogamer/ha-shim:latest
+```
 
 ## Compiler
 
 Go 1.24 ou plus récent, bibliothèque standard uniquement :
 
 ```bash
-cd shim
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ha-shim .
 ```
 
-Pour une autre machine (Raspberry Pi 4/5, par exemple) : `GOOS=linux GOARCH=arm64` devant la même commande.
+Pour une autre machine : `GOOS=linux GOARCH=arm64` devant la même commande.
 
 ## Lancer
 
@@ -39,19 +48,24 @@ Options (variables d'environnement, valeurs par défaut entre parenthèses) :
 | `THINK` (0), `THINK_BUDGET` (-1) | réflexion partout (déconseillé) |
 | `LOG` | fichier JSONL des requêtes, pour le banc de test |
 
-## Parité avec la version Python
+## Tests
 
-Les deux versions sont vérifiées l'une contre l'autre sur des requêtes réelles du banc de test (voir
-`parity/README.md`) :
+```bash
+go test ./...
+```
 
-- fonctions pures : 41 118 cas (analyse de la maison, appareils inexistants, calculs, relances, corrections
-  d'appels, score de similarité) et 380 calculs synthétiques, 0 différence ;
-- de bout en bout, avec un faux llama-server : 1 530 requêtes, réponses à Home Assistant, requêtes au LLM
-  (identiques à l'octet) et logs identiques.
+`testdata/golden.json` contient des requêtes du banc de test et les réponses de la première version du shim,
+écrite en Python : analyse de la maison, appareils inexistants, calculs, relances, corrections d'appels. Le
+portage en Go a donné les mêmes résultats sur 41 118 cas réels et, de bout en bout, des requêtes identiques à
+l'octet près vers le modèle, avant que la version Python soit retirée (elle reste dans l'historique Git). Pour
+un changement de comportement voulu, mettre à jour les cas concernés de ce fichier. La vraie mesure de qualité
+reste le banc de test Home Assistant (`../bench`).
 
-Deux points du portage sont délicats :
+Deux points du code sont délicats :
 
 - l'ordre des clés JSON est conservé (type `Obj`), car les schémas d'outils sont écrits dans le prompt dans cet
-  ordre ; les arguments d'outils sont réécrits au format de `json.dumps` de Python ;
+  ordre ; les arguments d'outils sont réécrits avec les séparateurs `", "` et `": "` ;
 - `\b` et `\w` de Go ne connaissent que l'ASCII ; les lettres accentuées du texte et des motifs sont remplacées
-  par `_` avant la recherche (voir `fold`), ce qui reproduit le comportement de Python sur les mots accentués.
+  par `_` avant la recherche (voir `fold`), pour qu'un mot accentué reste un mot.
+
+`unitab.go` est produit par `gen_unitab.py` (table des accents de Unicode, via Python).

@@ -16,4 +16,3 @@ __pycache__/
 
 # Go shim build output
 shim/ha-shim
-shim/parity/*.json

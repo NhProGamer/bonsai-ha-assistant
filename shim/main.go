@@ -1,6 +1,43 @@
-// ha-shim sits between Home Assistant and llama-server (OpenAI API) and fixes what a 9B model gets wrong
-// with Home Assistant tools. It is the Go port of ha_shim.py, with the same options (environment variables)
-// and the same behavior. See README.md.
+// ha-shim is a small proxy between Home Assistant and llama-server that makes a small local model reliable as
+// Home Assistant's conversation agent.
+//
+// What it does to each chat request (all on by default, see the environment variables in README.md):
+//
+//  1. Removes the "floor" and "device_class" arguments from the tool schemas. Small models fill them with
+//     guesses and Home Assistant then finds no device.
+//  2. Moves a <contexte>...</contexte> block of the system prompt (who speaks, from which room, current states)
+//     to the end of the system prompt (CTX_PLACE=system) or into the last user message (CTX_PLACE=user). The
+//     long tools and system part then stays identical between requests, so llama-server only processes the
+//     changing end. With a hybrid model (Qwen 3.5 / Bonsai) a change inside the system prompt would mean
+//     processing the whole 8k-token prompt again (about 5 s on an RTX 3060).
+//  3. Recovers tool calls the model wrote as text instead of a real call.
+//  4. RETRY: sends the request again with tool_choice "required" when the model claims an action without
+//     calling a tool ("Je ferme le store"), or answers a question about the house, the date or the weather
+//     without reading anything.
+//  5. FIX_ARGS: matches "name" and "area" against the device list Home Assistant puts in the system prompt and
+//     replaces them by one exact name and room (the model copies "Salon, séjour", partial names, typos, wrong
+//     domains). A floor or "maison" given as a room becomes one call per room. A request from a voice
+//     satellite with no room gets the satellite's room. Turning an alarm or a sensor on or off is refused
+//     instead of faking a success. "ma chambre" is the speaker's own room.
+//  6. MAX_STEPS: after N rounds of tool calls for one request the model must answer.
+//  7. CONFIRM_UNLOCK: unlocking a door is only sent to Home Assistant after the user said yes to a
+//     confirmation question, whatever the request looked like.
+//  8. MISSING: a request about a device type or a room the house does not have ("la télé de la cuisine",
+//     "le four", "la cave") is answered at once, so the model cannot act on a neighbouring device instead.
+//  9. SMART_THINK turns reasoning on only for calculations and date questions; CALC_FACTS computes simple
+//     arithmetic, conversions and date offsets and hands the exact results to the model (the prompt must
+//     contain the line "Nous sommes le <jour> <n> <mois> <année>, il est HH:MM").
+//     Guards: a script unrelated to the request, or a device outside the room the user named (or the
+//     satellite's room for a situation such as "je gèle"), is refused; the model then gets one more try with
+//     the reason. "sauf X" drops X. Climate and volume directions are corrected from the wording ("je gèle",
+//     "je n'entends pas"). A vacuum tool aimed at another device becomes TurnOn; room cleaning becomes a plain
+//     start (VACUUM_START). Tool arguments that are not valid JSON make the shim ask the model once more.
+//  10. THINK turns the model's reasoning on everywhere, THINK_BUDGET caps it.
+//
+// Upstream is called without streaming and the answer is replayed to Home Assistant as a stream, so the
+// corrections stay invisible to it.
+//
+// This is a port of the original Python shim; testdata/golden.json holds that version's answers.
 package main
 
 import (
